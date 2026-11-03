@@ -25,6 +25,7 @@
 !/tools/verify_public_tree.py
 !/tools/prepare_release.py
 !/tools/publish-alpha.ps1
+!/tools/run_sms_import_test.sh
 
 # Never commit generated output, local configuration, credentials, or runtime data.
 **/build/
