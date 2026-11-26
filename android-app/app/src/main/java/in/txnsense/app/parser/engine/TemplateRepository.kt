@@ -48,6 +48,11 @@ private fun pnbUpiDebit(payee: String) =
     """^a/c\s+[x*]+(?<account>\d{4})\s+debited\s+$MONEY\s+dt\s+\d{1,2}-\d{1,2}-\d{2,4}\s+[\d:]+""" +
         """\s+to\s+(?<merchant>$payee)\s+thru\s+upi\b"""
 
+/** Account debit ("sent from a/c") naming who was paid; [payee] decides which counterparties match. */
+private fun sentFromAccountUpi(payee: String) =
+    """^$MONEY\s+sent from\s+(?:a/c|account)\s+[*x•]*(?<account>\d{4})\s+on\s+$DATE\s+to\s+(?<merchant>$payee)""" +
+        """(?:\s*\(?(?:upi\s+)?ref(?:\s*no\.?)?[:\s]+\d{8,24}\)?)?(?:\s*[;.]|\s*$)"""
+
 /**
  * Every SMS layout the parser knows, in match order: first match wins, so specific bank layouts come
  * before generic ones. Patterns are compiled once, when this object is first touched.
@@ -428,7 +433,7 @@ object TemplateRepository {
         // Credit/debit card spend with no merchant or date in the text.
         ParsingTemplate(
             templateId = "credit_card_spend_plain",
-            regexPattern = """^$MONEY\s+spent on your credit card\s+(?:ending\s+(?:with\s+)?)?[*x•]*(?<account>\d{4})(?!\d)""",
+            regexPattern = """^$MONEY\s+spent on your credit card\s+(?:ending\s+(?:with\s+)?)?[*x•]*(?<account>\d{4})(?!\d)(?:\s*[;.]|\s*$)""",
             direction = Direction.Debit,
             status = TransactionStatus.Successful,
             channel = Channel.CreditCard,
@@ -436,7 +441,7 @@ object TemplateRepository {
         ),
         ParsingTemplate(
             templateId = "debit_card_spend_plain",
-            regexPattern = """^$MONEY\s+spent on your debit card\s+(?:ending\s+(?:with\s+)?)?[*x•]*(?<account>\d{4})(?!\d)""",
+            regexPattern = """^$MONEY\s+spent on your debit card\s+(?:ending\s+(?:with\s+)?)?[*x•]*(?<account>\d{4})(?!\d)(?:\s*[;.]|\s*$)""",
             direction = Direction.Debit,
             status = TransactionStatus.Successful,
             channel = Channel.DebitCard,
@@ -631,6 +636,27 @@ object TemplateRepository {
             status = TransactionStatus.Successful,
             channel = Channel.UPI,
             transactionType = TransactionType.P2PTransfer
+        ),
+        ParsingTemplate(
+            templateId = "sent_from_account_card_bill_repayment",
+            regexPattern = sentFromAccountUpi(CARD_BILL_PAYEE),
+            direction = Direction.Debit,
+            status = TransactionStatus.Successful,
+            channel = Channel.UPI,
+            transactionType = TransactionType.CardRepayment
+        ),
+        ParsingTemplate(
+            templateId = "sent_from_account_upi_debit",
+            regexPattern = sentFromAccountUpi(ANY_PAYEE),
+            direction = Direction.Debit,
+            status = TransactionStatus.Successful,
+            channel = Channel.UPI,
+            transactionType = TransactionType.MerchantPayment,
+            accept = { match ->
+                val recipient = match.namedOrNull("merchant").orEmpty()
+                !Regex("""\b(?:accounts?|acct|a/c|debited|credited|transferred|not)\b""", RegexOption.IGNORE_CASE)
+                    .containsMatchIn(recipient)
+            }
         ),
         // A debit and a credit in one message: which side is "ours" is unclear, so review it.
         ParsingTemplate(

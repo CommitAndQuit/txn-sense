@@ -234,6 +234,27 @@ class FinancialSmsParserTest {
         assertEquals(4200L, result.amountMinor)
     }
 
+    @Test fun slice_credit_card_and_account_upi_layouts_are_recorded() {
+        val card = parse("Rs. 40 spent on your credit card xx0000 at TEST SHOP on 17-Oct-26 (UPI Ref: 000000000001). Not you? Call 080-0000-0000 - slice")
+        assertEquals(ParseDecision.Record, card.decision)
+        assertEquals(4000L, card.amountMinor)
+        assertEquals(Direction.Debit, card.direction)
+        assertEquals(Channel.Card, card.channel)
+        assertEquals("••••0000", card.maskedAccountHint)
+        assertEquals("TEST SHOP", card.counterpartyLabel)
+        assertEquals("SLICE", card.bankName)
+
+        val account = parse("Rs. 2,548.55 sent from a/c xx0000 on 22-Nov-26 to CRED Club (UPI Ref: 000000000002). Not you? Call 08000000000 - slice")
+        assertEquals(ParseDecision.Record, account.decision)
+        assertEquals(254_855L, account.amountMinor)
+        assertEquals(Direction.Debit, account.direction)
+        assertEquals(Channel.UPI, account.channel)
+        assertEquals(TransactionType.CardRepayment, account.transactionType)
+        assertEquals("••••0000", account.maskedAccountHint)
+        assertEquals("CRED Club", account.counterpartyLabel)
+        assertEquals("SLICE", account.bankName)
+    }
+
     private data class Case(
         val name: String,
         val body: String,

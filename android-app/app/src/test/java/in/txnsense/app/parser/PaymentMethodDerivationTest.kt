@@ -73,6 +73,11 @@ class PaymentMethodDerivationTest {
         assertEquals(Channel.Wallet, result.channel)
     }
 
+    @Test fun bank_is_derived_from_slice_body_footer() {
+        val result = parse("Rs. 40 spent on your credit card xx0000 at TEST SHOP on 17-Oct-26 (UPI Ref: 000000000000). Not you? Call 080-0000-0000 - slice")
+        assertEquals("SLICE", result.bankName)
+    }
+
     @Test fun rejected_messages_carry_no_bank() {
         val result = parse("Your OTP is 123456", sender = "VM-HDFCBK")
         assertEquals(ParseDecision.Reject, result.decision)

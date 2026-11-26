@@ -186,7 +186,8 @@ class ParserCoverageTest {
         listOf(
             "A/c X0000 debited INR 42.00 Dt 01-01-26 09:21:38 to CRED Club thru UPI:000000000000.Bal INR 900.00 Not u?Fwd this SMS to 9000000000 to block UPI.-PNB",
             "A/c X0000 debited INR 42.00 Dt 01-01-26 09:21:38 to CRED thru UPI:000000000000.Bal INR 900.00-PNB",
-            "ICICI Bank Acct XX000 debited for Rs 42.00 on 01-Jan-26; CRED Club credited. UPI:000000000000. Call 18002662 for dispute."
+            "ICICI Bank Acct XX000 debited for Rs 42.00 on 01-Jan-26; CRED Club credited. UPI:000000000000. Call 18002662 for dispute.",
+            "Rs. 42.00 sent from a/c xx0000 on 01-Jan-26 to CRED Club (UPI Ref: 000000000000). Not you? Call 08000000000 - slice"
         ).forEach {
             val result = parse(it)
             assertEquals(it, ParseDecision.Record, result.decision)
@@ -197,7 +198,8 @@ class ParserCoverageTest {
         // An ordinary payee on the same layouts is still a normal outgoing payment.
         listOf(
             "A/c X0000 debited INR 42.00 Dt 01-01-26 09:21:38 to TEST SHOP thru UPI:000000000000.Bal INR 900.00-PNB",
-            "ICICI Bank Acct XX000 debited for Rs 42.00 on 01-Jan-26; TEST PERSON credited. UPI:000000000000."
+            "ICICI Bank Acct XX000 debited for Rs 42.00 on 01-Jan-26; TEST PERSON credited. UPI:000000000000.",
+            "Rs. 42.00 sent from a/c xx0000 on 01-Jan-26 to TEST SHOP (UPI Ref: 000000000000). Not you? Call 08000000000 - slice"
         ).forEach {
             val result = parse(it)
             assertEquals(it, ParseDecision.Record, result.decision)
