@@ -23,7 +23,7 @@ object BankRegistry {
         "CANARA" to listOf("CANARA"),
         "UNION" to listOf("UNIONBANK"),
         "RBL" to listOf("RBL"),
-        "SLICE" to listOf("SLICE"),
+        "SLICE" to listOf("SLICE", "SLCEIT", "SLCBNK"),
     )
 
     /**

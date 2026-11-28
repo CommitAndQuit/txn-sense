@@ -35,7 +35,7 @@ private const val TAIL_AT_SIGN = """\s+@(?<merchant>[^\r\n]{1,80}?)\s+$DATE"""
 private const val CARD_BILL_PAYEE = """cred(?:\s+club)?"""
 
 /** Any payee name, for the same layouts when the counterparty is an ordinary merchant or person. */
-private const val ANY_PAYEE = """[a-z][a-z0-9 .&'-]{0,79}?"""
+private const val ANY_PAYEE = """[a-z][a-z0-9 .&'/@-]{0,79}?"""
 
 /** ICICI account debit naming who was credited; [payee] decides which counterparties match. */
 private fun iciciRecipientCredit(payee: String) =
@@ -51,7 +51,10 @@ private fun pnbUpiDebit(payee: String) =
 /** Account debit ("sent from a/c") naming who was paid; [payee] decides which counterparties match. */
 private fun sentFromAccountUpi(payee: String) =
     """^$MONEY\s+sent from\s+(?:a/c|account)\s+[*x•]*(?<account>\d{4})\s+on\s+$DATE\s+to\s+(?<merchant>$payee)""" +
-        """(?:\s*\(?(?:upi\s+)?ref(?:\s*no\.?)?[:\s]+\d{8,24}\)?)?(?:\s*[;.]|\s*$)"""
+        """(?:\s+via\s+upi)?""" +
+        """(?:\s*\(?(?:upi\s+)?ref(?:\s*(?:no|id)\.?)?[:\s]+\d{8,24}\)?)?""" +
+        """(?:\s*(?:[;.]\s*)?(?:avl|avbl|available)\.?\s*bal(?:ance)?\.?\s*$CUR\s*[\d,.]+)*""" +
+        """(?:\s*[;.]|\s*$)"""
 
 /**
  * Every SMS layout the parser knows, in match order: first match wins, so specific bank layouts come
@@ -294,6 +297,14 @@ object TemplateRepository {
             channel = Channel.CreditCard,
             transactionType = TransactionType.CardRepayment
         ),
+        ParsingTemplate(
+            templateId = "slice_card_repayment_received",
+            regexPattern = """^repayment of\s+$MONEY\s+received for (?:the\s+)?slice credit card\b""",
+            direction = Direction.Credit,
+            status = TransactionStatus.Successful,
+            channel = Channel.CreditCard,
+            transactionType = TransactionType.CardRepayment
+        ),
         // Monthly card cashback posted to the card account.
         ParsingTemplate(
             templateId = "card_cashback_credit",
@@ -431,6 +442,14 @@ object TemplateRepository {
             ruleId = "secondary_payment_confirmation"
         ),
         // Credit/debit card spend with no merchant or date in the text.
+        ParsingTemplate(
+            templateId = "slice_credit_card_spend",
+            regexPattern = """^$MONEY\s+spent on your credit card\s+(?:ending\s+(?:with\s+)?)?[*x•]*(?<account>\d{4})(?!\d)\s+at\s+(?<merchant>[^\r\n]{1,80}?)\s+on\s+$DATE""",
+            direction = Direction.Debit,
+            status = TransactionStatus.Successful,
+            channel = Channel.CreditCard,
+            transactionType = TransactionType.MerchantPayment
+        ),
         ParsingTemplate(
             templateId = "credit_card_spend_plain",
             regexPattern = """^$MONEY\s+spent on your credit card\s+(?:ending\s+(?:with\s+)?)?[*x•]*(?<account>\d{4})(?!\d)(?:\s*[;.]|\s*$)""",
@@ -632,6 +651,14 @@ object TemplateRepository {
         ParsingTemplate(
             templateId = "pnb_upi_credit",
             regexPattern = """^a/c\s+[x*]+(?<account>\d{4})\s+credited for\s+$MONEY\s+on\s+\d{1,2}-\d{1,2}-\d{2,4}\s+[\d:]+\s+by\s+(?<merchant>[^\r\n]{1,60}?)\s+thru\s+upi\b""",
+            direction = Direction.Credit,
+            status = TransactionStatus.Successful,
+            channel = Channel.UPI,
+            transactionType = TransactionType.P2PTransfer
+        ),
+        ParsingTemplate(
+            templateId = "slice_account_upi_credit",
+            regexPattern = """^$MONEY\s+received in slice\s+(?:a/c|account)\s+[*x•]*(?<account>\d{4})(?!\d)\s+on\s+$DATE\s+from\s+(?<merchant>$ANY_PAYEE)(?:\s+via\s+upi\b|(?=\s*\(?(?:upi\s+)?ref|\s*[;.]|\s*$))""",
             direction = Direction.Credit,
             status = TransactionStatus.Successful,
             channel = Channel.UPI,

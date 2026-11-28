@@ -234,12 +234,17 @@ class FinancialSmsParserTest {
         assertEquals(4200L, result.amountMinor)
     }
 
+    @Test fun bank_registry_detects_slice_senders() {
+        assertEquals("SLICE", `in`.txnsense.app.core.BankRegistry.detect("AD-SLCEIT-S"))
+        assertEquals("SLICE", `in`.txnsense.app.core.BankRegistry.detect("AD-SLCBNK-S"))
+    }
+
     @Test fun slice_credit_card_and_account_upi_layouts_are_recorded() {
         val card = parse("Rs. 40 spent on your credit card xx0000 at TEST SHOP on 17-Oct-26 (UPI Ref: 000000000001). Not you? Call 080-0000-0000 - slice")
         assertEquals(ParseDecision.Record, card.decision)
         assertEquals(4000L, card.amountMinor)
         assertEquals(Direction.Debit, card.direction)
-        assertEquals(Channel.Card, card.channel)
+        assertEquals(Channel.CreditCard, card.channel)
         assertEquals("••••0000", card.maskedAccountHint)
         assertEquals("TEST SHOP", card.counterpartyLabel)
         assertEquals("SLICE", card.bankName)
@@ -253,6 +258,100 @@ class FinancialSmsParserTest {
         assertEquals("••••0000", account.maskedAccountHint)
         assertEquals("CRED Club", account.counterpartyLabel)
         assertEquals("SLICE", account.bankName)
+    }
+
+    @Test fun slice_credit_card_spend_records_credit_card_channel_and_merchant() {
+        val input = IncomingSms(
+            "AD-SLCBNK-S",
+            1_700_000_000_000,
+            "Rs. 70 spent on your credit card xx6364 at Hemraj saw on 05-Oct-26 (UPI Ref: 627867327537). Not you? Call 080-4832-9999 - slice"
+        )
+        val result = parser.parse(input)
+        assertEquals(ParseDecision.Record, result.decision)
+        assertEquals(7000L, result.amountMinor)
+        assertEquals(Direction.Debit, result.direction)
+        assertEquals(TransactionStatus.Successful, result.status)
+        assertEquals(Channel.CreditCard, result.channel)
+        assertEquals(TransactionType.MerchantPayment, result.transactionType)
+        assertEquals("SLICE", result.bankName)
+        assertEquals("••••6364", result.maskedAccountHint)
+        assertEquals("Hemraj saw", result.counterpartyLabel)
+    }
+
+    @Test fun slice_account_upi_debits_handle_via_upi_ref_id_avl_bal_and_special_payees() {
+        val r1 = parser.parse(IncomingSms(
+            "AX-SLCEIT-T",
+            1_700_000_000_000,
+            "Rs. 360 sent from A/c xx1600 on 03-Jan-26 to SHANTHA N via UPI (Ref ID: 636904185819). Avl. Bal. Rs. 10,889.44. Not you? Call 080-4832-9999 - slice"
+        ))
+        assertEquals(ParseDecision.Record, r1.decision)
+        assertEquals(36_000L, r1.amountMinor)
+        assertEquals(Direction.Debit, r1.direction)
+        assertEquals(Channel.UPI, r1.channel)
+        assertEquals(TransactionType.MerchantPayment, r1.transactionType)
+        assertEquals("SLICE", r1.bankName)
+        assertEquals("••••1600", r1.maskedAccountHint)
+        assertEquals("SHANTHA N", r1.counterpartyLabel)
+
+        val r2 = parser.parse(IncomingSms(
+            "AD-SLCEIT-S",
+            1_700_000_000_000,
+            "Rs. 500 sent from a/c xx1600 on 01-Jan-26 to bhaskarkishor23@okicici via UPI (Ref ID: 123456789012). Avl. Bal. Rs. 5,000.00. Not you? Call 080-4832-9999 - slice"
+        ))
+        assertEquals(ParseDecision.Record, r2.decision)
+        assertEquals(50_000L, r2.amountMinor)
+        assertEquals(Direction.Debit, r2.direction)
+        assertEquals(Channel.UPI, r2.channel)
+        assertEquals("SLICE", r2.bankName)
+        assertEquals("••••1600", r2.maskedAccountHint)
+        assertEquals("bhaskarkishor23@okicici", r2.counterpartyLabel)
+
+        val r3 = parser.parse(IncomingSms(
+            "AD-SLCBNK-S",
+            1_700_000_000_000,
+            "Rs. 100 sent from a/c xx1600 on 23-Jun-26 to TUSHAR KAPADIA S/O ARVIND KAPA (UPI Ref: 654032017967). Not you? Call 08048329999 - slice"
+        ))
+        assertEquals(ParseDecision.Record, r3.decision)
+        assertEquals(10_000L, r3.amountMinor)
+        assertEquals(Direction.Debit, r3.direction)
+        assertEquals(Channel.UPI, r3.channel)
+        assertEquals("SLICE", r3.bankName)
+        assertEquals("••••1600", r3.maskedAccountHint)
+        assertEquals("TUSHAR KAPADIA S/O ARVIND KAPA", r3.counterpartyLabel)
+    }
+
+    @Test fun slice_account_upi_credit_is_parsed_as_p2p_transfer() {
+        val input = IncomingSms(
+            "AD-SLCEIT-T",
+            1_700_000_000_000,
+            "Rs. 10,000 received in slice A/c xx1600 on 02-Jan-26 from BHASKAR KISHOR via UPI (Ref ID: 600256120880). Avl. Bal. Rs. 10,000.00 - slice"
+        )
+        val result = parser.parse(input)
+        assertEquals(ParseDecision.Record, result.decision)
+        assertEquals(1_000_000L, result.amountMinor)
+        assertEquals(Direction.Credit, result.direction)
+        assertEquals(TransactionStatus.Successful, result.status)
+        assertEquals(Channel.UPI, result.channel)
+        assertEquals(TransactionType.P2PTransfer, result.transactionType)
+        assertEquals("SLICE", result.bankName)
+        assertEquals("••••1600", result.maskedAccountHint)
+        assertEquals("BHASKAR KISHOR", result.counterpartyLabel)
+    }
+
+    @Test fun slice_credit_card_repayment_received_is_recorded() {
+        val input = IncomingSms(
+            "VA-SLCBNK-T",
+            1_700_000_000_000,
+            "Repayment of Rs.2,548.55 received for the slice credit card. The amount has been credited to your card account - slice"
+        )
+        val result = parser.parse(input)
+        assertEquals(ParseDecision.Record, result.decision)
+        assertEquals(254_855L, result.amountMinor)
+        assertEquals(Direction.Credit, result.direction)
+        assertEquals(TransactionStatus.Successful, result.status)
+        assertEquals(Channel.CreditCard, result.channel)
+        assertEquals(TransactionType.CardRepayment, result.transactionType)
+        assertEquals("SLICE", result.bankName)
     }
 
     private data class Case(
