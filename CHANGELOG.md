@@ -4,6 +4,12 @@ User-visible changes are recorded here. Pre-1.0 releases are experimental.
 
 ## Unreleased
 
+## 0.2.0-alpha.11
+
+- fix(ci): add run_sms_import_test.sh to public source allowlist
+- updated the rule engine for slice instruments
+- Added automated testing scripts with device over adb
+
 ## 0.2.0-alpha.10
 
 - Added some fixes and option to manually add spends

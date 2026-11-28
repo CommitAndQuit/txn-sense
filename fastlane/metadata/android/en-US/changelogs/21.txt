@@ -1,0 +1,1 @@
+fix(ci): add run_sms_import_test.sh to public source allowlist updated the rule engine for slice instruments Added automated testing scripts with device over adb
