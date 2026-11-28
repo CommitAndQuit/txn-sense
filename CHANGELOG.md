@@ -4,6 +4,10 @@ User-visible changes are recorded here. Pre-1.0 releases are experimental.
 
 ## Unreleased
 
+## 0.2.0-alpha.12
+
+- fix: slice payment instruments not getting recognised is fixed
+
 ## 0.2.0-alpha.11
 
 - fix(ci): add run_sms_import_test.sh to public source allowlist
